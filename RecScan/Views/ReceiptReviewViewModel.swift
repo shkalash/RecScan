@@ -56,6 +56,14 @@ final class ReceiptReviewViewModel {
     /// is an explicit act rather than a side effect of scrolling past a field.
     var sharedDate: Date
     var sharedCategoryID: UUID?
+    var sharedCurrencyCode: String
+    var sharedPaymentMethod: PaymentMethod?
+    /// Which shared fields will be stamped across the batch.
+    ///
+    /// Starts empty, so applying is impossible until something has been ticked. Bulk
+    /// application overwrites every receipt, and nothing destructive should be one
+    /// mis-tap away.
+    var selectedSharedFields: Set<SharedReceiptField> = []
 
     /// The receipt currently open full-screen, if any.
     ///
@@ -78,7 +86,8 @@ final class ReceiptReviewViewModel {
                     amount: receipt.amount,
                     currencyCode: receipt.currencyCode,
                     note: receipt.note,
-                    categoryID: receipt.categoryID
+                    categoryID: receipt.categoryID,
+                    paymentMethod: receipt.paymentMethod
                 ),
                 amountText: DecimalParsing.editableText(from: receipt.amount),
                 candidates: ReceiptAmountParser.candidates(in: receipt.ocrText),
@@ -91,6 +100,10 @@ final class ReceiptReviewViewModel {
         }
         sharedDate = receipts.first?.capturedAt ?? Date()
         sharedCategoryID = receipts.first?.categoryID
+        // Seeded from the first receipt, which carries the default stamped at import, so
+        // applying to all without touching the control is a no-op rather than a surprise.
+        sharedCurrencyCode = receipts.first?.currencyCode ?? AppSettings.defaultCurrencyCode()
+        sharedPaymentMethod = receipts.first?.paymentMethod ?? .card
     }
 
     var isBatch: Bool { entries.count > 1 }
@@ -121,6 +134,23 @@ final class ReceiptReviewViewModel {
         entries[index].amountText = text
         entries[index].edit.amount = DecimalParsing.decimal(from: text)
         entries[index].isAmountUserSet = true
+        entries[index].isUserEdited = true
+    }
+
+    /// Changes one receipt's currency.
+    ///
+    /// Editable per receipt and not only in bulk: a batch can genuinely hold more than one
+    /// currency, and before this the only way to correct one was to save the batch and then
+    /// open each receipt from the library.
+    func setCurrencyCode(_ code: String, at index: Int) {
+        guard entries.indices.contains(index) else { return }
+        entries[index].edit.currencyCode = code
+        entries[index].isUserEdited = true
+    }
+
+    func setPaymentMethod(_ method: PaymentMethod?, at index: Int) {
+        guard entries.indices.contains(index) else { return }
+        entries[index].edit.paymentMethod = method
         entries[index].isUserEdited = true
     }
 
@@ -173,16 +203,41 @@ final class ReceiptReviewViewModel {
 
     // MARK: - Apply to all
 
-    func applySharedDate() {
-        for index in entries.indices {
-            entries[index].edit.capturedAt = sharedDate
-            entries[index].isUserEdited = true
+    func isSharing(_ field: SharedReceiptField) -> Bool {
+        selectedSharedFields.contains(field)
+    }
+
+    func toggleSharing(_ field: SharedReceiptField) {
+        if selectedSharedFields.contains(field) {
+            selectedSharedFields.remove(field)
+        } else {
+            selectedSharedFields.insert(field)
         }
     }
 
-    func applySharedCategory() {
+    /// Whether anything is ticked. Drives the apply button's enabled state.
+    var canApplySharedFields: Bool { !selectedSharedFields.isEmpty }
+
+    /// Stamps the ticked fields onto every receipt, leaving the rest untouched.
+    ///
+    /// One pass over the entries rather than one per field, so a batch is rewritten once
+    /// however many fields were ticked.
+    func applySharedFields() {
+        guard canApplySharedFields else { return }
+
         for index in entries.indices {
-            entries[index].edit.categoryID = sharedCategoryID
+            if selectedSharedFields.contains(.date) {
+                entries[index].edit.capturedAt = sharedDate
+            }
+            if selectedSharedFields.contains(.currency) {
+                entries[index].edit.currencyCode = sharedCurrencyCode
+            }
+            if selectedSharedFields.contains(.paymentMethod) {
+                entries[index].edit.paymentMethod = sharedPaymentMethod
+            }
+            if selectedSharedFields.contains(.category) {
+                entries[index].edit.categoryID = sharedCategoryID
+            }
             entries[index].isUserEdited = true
         }
     }

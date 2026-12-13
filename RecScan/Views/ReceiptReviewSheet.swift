@@ -21,6 +21,9 @@ struct ReceiptReviewSheet: View {
     let recognizedText: [UUID: String]
 
     @State private var model: ReceiptReviewViewModel
+    /// Not inside the entry `ForEach`, so this presentation is not owned by a recycled
+    /// row -- see `ZoomCover` for what that costs.
+    @State private var isShowingShareHelp = false
     @Environment(\.receiptStore) private var receiptStore
     @Environment(\.imageFileStore) private var imageFileStore
     @Environment(\.dismiss) private var dismiss
@@ -82,19 +85,93 @@ struct ReceiptReviewSheet: View {
 
     private var applyToAllSection: some View {
         Section {
-            DatePicker("review.shared.date", selection: $model.sharedDate, displayedComponents: .date)
-            Button("review.shared.applyDate") { model.applySharedDate() }
+            sharedRow(.date) {
+                DatePicker("review.shared.date", selection: $model.sharedDate, displayedComponents: .date)
+            }
 
-            CategoryPicker(selection: $model.sharedCategoryID)
-            Button("review.shared.applyCategory") { model.applySharedCategory() }
+            sharedRow(.currency) {
+                NavigationLink {
+                    CurrencyPickerView(selection: $model.sharedCurrencyCode)
+                } label: {
+                    LabeledContent("detail.field.currency") {
+                        Text(model.sharedCurrencyCode).monospaced()
+                    }
+                }
+            }
+
+            sharedRow(.paymentMethod) {
+                PaymentMethodPicker(selection: $model.sharedPaymentMethod)
+            }
+
+            sharedRow(.category) {
+                CategoryPicker(selection: $model.sharedCategoryID)
+            }
+
+            HStack {
+                Button("review.shared.apply") { model.applySharedFields() }
+                    .disabled(!model.canApplySharedFields)
+
+                Spacer()
+
+                // The caveat worth knowing -- that this overwrites what is already there --
+                // is one sentence that does not need to sit under the section forever. It
+                // is here, a tap away, for the first time somebody wonders.
+                Button {
+                    isShowingShareHelp = true
+                } label: {
+                    Image(systemName: SystemImage.help)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .contentShape(.rect)
+                .accessibilityLabel("review.shared.help.accessibility")
+                .popover(isPresented: $isShowingShareHelp) {
+                    // Fixed width and `fixedSize` vertically: a popover proposes a short
+                    // height, and `Text` answers that by truncating to one line rather
+                    // than wrapping. Pinning the width and asking for the ideal height is
+                    // what makes it lay out as a paragraph.
+                    Text("review.shared.help")
+                        .font(.callout)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding()
+                        .frame(width: LayoutMetrics.Review.helpPopoverWidth)
+                        .presentationCompactAdaptation(.popover)
+                }
+            }
         } header: {
             Text("review.shared.title")
-        } footer: {
-            Text("review.shared.footer")
         }
     }
 
-    // MARK: - Per receipt
+    /// One shared control, preceded by the tick that decides whether it takes part.
+    ///
+    /// A checkbox per field plus one apply button replaced a button per field: the section
+    /// was four value-and-button pairs deep before the first receipt, and this says the
+    /// same thing in half the rows without making apply any less deliberate.
+    @ViewBuilder
+    private func sharedRow<Content: View>(
+        _ field: SharedReceiptField,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        HStack(spacing: LayoutMetrics.Review.sharedFieldSpacing) {
+            Button {
+                model.toggleSharing(field)
+            } label: {
+                Image(systemName: model.isSharing(field) ? SystemImage.selectionOn : SystemImage.selectionOff)
+                    .foregroundStyle(model.isSharing(field) ? Color.accentColor : .secondary)
+            }
+            // Plain, and with its own hit shape, so the tick does not inherit the row's
+            // behaviour -- the currency row is a NavigationLink and would otherwise take
+            // every tap in the row for itself.
+            .buttonStyle(.plain)
+            .contentShape(.rect)
+            .accessibilityLabel(String(localized: field.labelKey))
+            .accessibilityAddTraits(model.isSharing(field) ? .isSelected : [])
+
+            content()
+        }
+    }
 
     private func section(for entry: ReceiptReviewViewModel.Entry, at index: Int) -> some View {
         Section {
@@ -120,6 +197,14 @@ struct ReceiptReviewSheet: View {
                 currencyCode: entry.edit.currencyCode,
                 onSelect: { model.chooseAmount($0, at: index) }
             )
+            NavigationLink {
+                CurrencyPickerView(selection: bindingForCurrency(at: index))
+            } label: {
+                LabeledContent("detail.field.currency") {
+                    Text(bindingForCurrency(at: index).wrappedValue).monospaced()
+                }
+            }
+            PaymentMethodPicker(selection: bindingForPaymentMethod(at: index))
             CategoryPicker(selection: bindingForCategory(at: index))
         } header: {
             Text(model.isBatch ? "review.section.receipt \(index + 1)" : "detail.section.details")
@@ -146,6 +231,22 @@ struct ReceiptReviewSheet: View {
         Binding(
             get: { model.entries[index].amountText },
             set: { model.updateAmountText($0, at: index) }
+        )
+    }
+
+    /// Falls back to the app default only for display: a receipt imported before currency
+    /// was stamped has none of its own, and the picker needs a code to show.
+    private func bindingForCurrency(at index: Int) -> Binding<String> {
+        Binding(
+            get: { model.entries[index].edit.currencyCode ?? AppSettings.defaultCurrencyCode() },
+            set: { model.setCurrencyCode($0, at: index) }
+        )
+    }
+
+    private func bindingForPaymentMethod(at index: Int) -> Binding<PaymentMethod?> {
+        Binding(
+            get: { model.entries[index].edit.paymentMethod },
+            set: { model.setPaymentMethod($0, at: index) }
         )
     }
 

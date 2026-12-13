@@ -28,6 +28,7 @@ struct ExportSummaryTests {
             note: nil,
             ocrText: nil,
             categoryID: nil,
+            paymentMethod: .card,
             needsReview: false
         )
     }

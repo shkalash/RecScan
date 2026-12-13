@@ -64,6 +64,10 @@ enum LayoutMetrics {
         /// Small enough that the fields the sheet exists to fill stay above the fold.
         static let thumbnailHeight: CGFloat = 140
         static let zoomBadgePadding: CGFloat = 6
+        /// Between a shared field's tick and the control it governs.
+        static let sharedFieldSpacing: CGFloat = 12
+        /// Wide enough for a sentence, narrow enough not to fill the screen.
+        static let helpPopoverWidth: CGFloat = 260
     }
 
     enum Form {

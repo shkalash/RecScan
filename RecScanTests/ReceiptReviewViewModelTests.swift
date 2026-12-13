@@ -25,6 +25,7 @@ struct ReceiptReviewViewModelTests {
             note: nil,
             ocrText: nil,
             categoryID: categoryID,
+            paymentMethod: .card,
             needsReview: true
         )
     }
@@ -77,8 +78,9 @@ struct ReceiptReviewViewModelTests {
         let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot(), snapshot()])
         let target = TestCalendar.date(year: 2026, month: 8, day: 12)
         model.sharedDate = target
+        model.toggleSharing(.date)
 
-        model.applySharedDate()
+        model.applySharedFields()
 
         #expect(model.entries.allSatisfy { $0.edit.capturedAt == target })
     }
@@ -88,8 +90,9 @@ struct ReceiptReviewViewModelTests {
         let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot()])
         let category = UUID()
         model.sharedCategoryID = category
+        model.toggleSharing(.category)
 
-        model.applySharedCategory()
+        model.applySharedFields()
 
         #expect(model.entries.allSatisfy { $0.edit.categoryID == category })
     }
@@ -100,8 +103,9 @@ struct ReceiptReviewViewModelTests {
         model.setMerchant("Kept", at: 0)
         let category = UUID()
         model.sharedCategoryID = category
+        model.toggleSharing(.category)
 
-        model.applySharedCategory()
+        model.applySharedFields()
 
         // Documented in the sheet's footer: apply-to-all is destructive by design.
         #expect(model.entries.allSatisfy { $0.edit.categoryID == category })
@@ -232,6 +236,7 @@ struct ReceiptReviewViewModelTests {
             note: nil,
             ocrText: Self.recognizedReceipt,
             categoryID: nil,
+            paymentMethod: .card,
             needsReview: true
         )
 
@@ -395,7 +400,8 @@ struct ReceiptReviewViewModelTests {
         let model = ReceiptReviewViewModel(receipts: receipts)
         let store = RecordingReceiptStore()
         model.sharedCategoryID = UUID()
-        model.applySharedCategory()
+        model.toggleSharing(.category)
+        model.applySharedFields()
 
         await model.park(using: store)
 
@@ -411,6 +417,176 @@ struct ReceiptReviewViewModelTests {
 
         #expect(candidates.map(\.value.description).first == "52.3")
         #expect(candidates.count == 5)
+    }
+
+
+    // MARK: - Payment method
+
+    /// The field exists to replace reading receipts by eye later, so a tap has to be
+    /// kept when the batch is parked with "Later" like any other edit.
+    @Test("Choosing a payment method counts as editing the entry")
+    func paymentMethodMarksTheEntryEdited() async throws {
+        let receipts = [snapshot()]
+        let model = ReceiptReviewViewModel(receipts: receipts)
+        let store = RecordingReceiptStore()
+
+        model.setPaymentMethod(.cash, at: 0)
+        await model.park(using: store)
+
+        #expect(await store.edit(for: receipts[0].id)?.paymentMethod == .cash)
+    }
+
+    @Test("Each receipt in a batch keeps its own payment method")
+    func paymentMethodIsPerReceipt() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot()])
+
+        model.setPaymentMethod(.cash, at: 0)
+
+        #expect(model.entries[0].edit.paymentMethod == .cash)
+        #expect(model.entries[1].edit.paymentMethod == .card)
+    }
+
+    @Test("An out-of-range index is ignored")
+    func paymentMethodIgnoresBadIndex() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot()])
+
+        model.setPaymentMethod(.cash, at: 5)
+
+        #expect(model.entries[0].edit.paymentMethod == .card)
+    }
+
+
+    // MARK: - Currency in a batch
+
+    /// A batch can genuinely hold more than one currency. Before this there was no way to
+    /// correct one without saving the batch and reopening each receipt from the library.
+    @Test("Currency is editable per receipt")
+    func currencyIsPerReceipt() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot()])
+
+        model.setCurrencyCode("EUR", at: 0)
+
+        #expect(model.entries[0].edit.currencyCode == "EUR")
+        #expect(model.entries[1].edit.currencyCode != "EUR")
+    }
+
+    @Test("Changing a currency counts as editing, so Later keeps it")
+    func currencyChangeIsKept() async throws {
+        let receipts = [snapshot()]
+        let model = ReceiptReviewViewModel(receipts: receipts)
+        let store = RecordingReceiptStore()
+
+        model.setCurrencyCode("USD", at: 0)
+        await model.park(using: store)
+
+        #expect(await store.edit(for: receipts[0].id)?.currencyCode == "USD")
+    }
+
+    // MARK: - Apply to all
+
+    @Test("Applying a ticked currency covers every receipt")
+    func applySharedCurrency() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot(), snapshot()])
+        model.sharedCurrencyCode = "EUR"
+        model.toggleSharing(.currency)
+
+        model.applySharedFields()
+
+        #expect(model.entries.allSatisfy { $0.edit.currencyCode == "EUR" })
+    }
+
+    @Test("Applying a ticked payment method covers every receipt")
+    func applySharedPayment() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot(), snapshot()])
+        model.sharedPaymentMethod = .cash
+        model.toggleSharing(.paymentMethod)
+
+        model.applySharedFields()
+
+        #expect(model.entries.allSatisfy { $0.edit.paymentMethod == .cash })
+    }
+
+    // MARK: - Which fields take part
+
+    /// Bulk application overwrites every receipt, so nothing happens until something has
+    /// been ticked -- and only the ticked fields move.
+    @Test("Nothing is ticked to begin with, and apply does nothing")
+    func nothingSharedInitially() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot()])
+        let originalDate = model.entries[0].edit.capturedAt
+        model.sharedDate = TestCalendar.date(year: 2020, month: 1, day: 1)
+
+        #expect(!model.canApplySharedFields)
+        model.applySharedFields()
+
+        #expect(model.entries[0].edit.capturedAt == originalDate)
+        #expect(!model.entries[0].isUserEdited)
+    }
+
+    @Test("An unticked field is left alone while a ticked one is applied")
+    func onlyTickedFieldsApply() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot()])
+        let originalDate = model.entries[0].edit.capturedAt
+        model.sharedDate = TestCalendar.date(year: 2020, month: 1, day: 1)
+        model.sharedPaymentMethod = .cash
+        model.toggleSharing(.paymentMethod)
+
+        model.applySharedFields()
+
+        #expect(model.entries.allSatisfy { $0.edit.paymentMethod == .cash })
+        #expect(model.entries[0].edit.capturedAt == originalDate)
+    }
+
+    @Test("Several ticked fields are applied in one pass")
+    func severalFieldsApplyTogether() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot(), snapshot()])
+        model.sharedCurrencyCode = "USD"
+        model.sharedPaymentMethod = .other
+        model.toggleSharing(.currency)
+        model.toggleSharing(.paymentMethod)
+
+        model.applySharedFields()
+
+        #expect(model.entries.allSatisfy { $0.edit.currencyCode == "USD" })
+        #expect(model.entries.allSatisfy { $0.edit.paymentMethod == .other })
+    }
+
+    @Test("Ticking is a toggle")
+    func tickingToggles() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot()])
+
+        model.toggleSharing(.date)
+        #expect(model.isSharing(.date))
+        #expect(model.canApplySharedFields)
+
+        model.toggleSharing(.date)
+        #expect(!model.isSharing(.date))
+        #expect(!model.canApplySharedFields)
+    }
+
+    @Test("Applying ticked fields marks every entry edited, so Later keeps the lot")
+    func applyToAllIsKept() async throws {
+        let receipts = [snapshot(), snapshot()]
+        let model = ReceiptReviewViewModel(receipts: receipts)
+        let store = RecordingReceiptStore()
+        model.sharedPaymentMethod = .other
+        model.toggleSharing(.paymentMethod)
+
+        model.applySharedFields()
+        await model.park(using: store)
+
+        #expect(await store.appliedIDs.count == 2)
+        #expect(await store.edit(for: receipts[1].id)?.paymentMethod == .other)
+    }
+
+    /// Seeded from the first receipt, so pressing apply without touching the control
+    /// cannot quietly re-stamp the batch with something nobody chose.
+    @Test("The shared values start from the batch rather than from nothing")
+    func sharedValuesAreSeeded() {
+        let model = ReceiptReviewViewModel(receipts: [snapshot()])
+
+        #expect(model.sharedPaymentMethod == .card)
+        #expect(!model.sharedCurrencyCode.isEmpty)
     }
 
 }

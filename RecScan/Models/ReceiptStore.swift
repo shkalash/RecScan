@@ -83,6 +83,10 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
                 relativePath: relativePath,
                 currencyCode: defaultCurrency,
                 ocrText: item.ocrText,
+                // Stamped the way currency is: card is what most receipts are, and the
+                // ones that are not get a tap in the review sheet. Receipts captured
+                // before this field existed stay nil rather than claiming to be card.
+                paymentMethod: .card,
                 // Everything imported is flagged until it has been through the review
                 // sheet. A confident date does not make a receipt reviewed -- merchant,
                 // amount and category are all still empty.
@@ -119,6 +123,7 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
         receipt.currencyCode = edit.currencyCode
         receipt.note = edit.note?.normalisedOrNil
         receipt.categoryID = edit.categoryID
+        receipt.paymentMethod = edit.paymentMethod
         // The derived search column is rewritten here and nowhere else, so it cannot
         // drift out of step with the fields it is built from.
         receipt.searchIndex = ReceiptSearchIndex.make(
@@ -411,6 +416,7 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
             note: entry.note,
             ocrText: entry.ocrText,
             categoryID: localCategoryID(for: entry.categoryID, mapping: categoryMapping),
+            paymentMethod: entry.paymentMethod,
             needsReview: entry.requiresReview,
             searchIndex: ReceiptSearchIndex.make(
                 merchant: entry.merchant,
@@ -435,6 +441,7 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
         receipt.currencyCode = entry.currencyCode
         receipt.note = entry.note
         receipt.ocrText = entry.ocrText
+        receipt.paymentMethod = entry.paymentMethod
         receipt.categoryID = localCategoryID(for: entry.categoryID, mapping: categoryMapping)
         receipt.needsReview = entry.requiresReview
         receipt.searchIndex = ReceiptSearchIndex.make(

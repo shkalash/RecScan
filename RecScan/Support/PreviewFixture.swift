@@ -109,7 +109,8 @@ enum PreviewFixture {
         note: String? = nil,
         categoryID: UUID? = nil,
         needsReview: Bool = false,
-        currencyCode: String = defaultPreviewCurrency
+        currencyCode: String = defaultPreviewCurrency,
+        paymentMethod: PaymentMethod? = .card
     ) -> Receipt {
         let id = UUID()
         let relativePath = (try? imageFileStore.write(SampleReceiptImage.make(index: index), for: id))
@@ -126,6 +127,7 @@ enum PreviewFixture {
             currencyCode: currencyCode,
             note: note,
             categoryID: categoryID,
+            paymentMethod: paymentMethod,
             needsReview: needsReview,
             searchIndex: ReceiptSearchIndex.make(merchant: merchant, note: note, ocrText: nil)
         )
@@ -150,8 +152,21 @@ enum PreviewFixture {
                 needsReview: index % 3 == 1,
                 // Every fourth receipt in a second currency, so the report preview shows
                 // more than one section and the split is actually reviewable.
-                currencyCode: index % 4 == 3 ? secondaryPreviewCurrency : defaultPreviewCurrency
+                currencyCode: index % 4 == 3 ? secondaryPreviewCurrency : defaultPreviewCurrency,
+                // A spread of payment routes, including one never answered, so the review
+                // sheet and detail previews show every state the picker can be in.
+                paymentMethod: Self.previewPaymentMethod(for: index)
             )
+        }
+    }
+
+    /// Cycles card, cash, other and unanswered so no preview shows a single state.
+    private static func previewPaymentMethod(for index: Int) -> PaymentMethod? {
+        switch index % 4 {
+        case 0: .card
+        case 1: .cash
+        case 2: .other
+        default: nil
         }
     }
 

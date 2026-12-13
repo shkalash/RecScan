@@ -17,6 +17,7 @@ struct ArchiveManifestTests {
             currencyCode: "ILS",
             note: "lunch",
             ocrText: "TOTAL 12.50",
+            paymentMethod: .card,
             categoryID: nil,
             needsReview: true
         )

@@ -169,6 +169,7 @@ struct ReceiptDetailView: View {
                 }
             }
 
+            PaymentMethodPicker(selection: $edit.paymentMethod)
             CategoryPicker(selection: $edit.categoryID)
         }
     }

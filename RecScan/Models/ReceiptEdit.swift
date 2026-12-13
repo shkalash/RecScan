@@ -15,6 +15,7 @@ struct ReceiptEdit: Sendable, Equatable {
     var currencyCode: String?
     var note: String?
     var categoryID: UUID?
+    var paymentMethod: PaymentMethod?
 }
 
 extension ReceiptEdit {
@@ -33,7 +34,8 @@ extension ReceiptEdit {
             amount: receipt.amount,
             currencyCode: receipt.currencyCode,
             note: receipt.note,
-            categoryID: receipt.categoryID
+            categoryID: receipt.categoryID,
+            paymentMethod: receipt.paymentMethod
         )
     }
 }

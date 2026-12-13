@@ -62,6 +62,13 @@ final class Receipt {
     /// was missed.
     var needsReview: Bool = false
 
+    /// How this receipt was paid for, or `nil` when nobody has said.
+    ///
+    /// Optional rather than defaulting to `.card`, so receipts captured before the field
+    /// existed stay honestly unanswered instead of silently claiming to be on a statement.
+    /// New receipts are stamped `.card` at import, the way currency is.
+    var paymentMethod: PaymentMethod?
+
     /// The category this receipt belongs to, or `nil` for uncategorised.
     ///
     /// A plain identifier rather than a relationship — see `ReceiptCategory`.
@@ -85,6 +92,7 @@ final class Receipt {
         note: String? = nil,
         ocrText: String? = nil,
         categoryID: UUID? = nil,
+        paymentMethod: PaymentMethod? = nil,
         needsReview: Bool = false,
         searchIndex: String = ""
     ) {
@@ -99,6 +107,7 @@ final class Receipt {
         self.note = note
         self.ocrText = ocrText
         self.categoryID = categoryID
+        self.paymentMethod = paymentMethod
         self.needsReview = needsReview
         self.searchIndex = searchIndex
     }

@@ -147,6 +147,50 @@ extension ImagePipelineSuite {
             #expect(try fetchAll().first?.amount == Decimal(12))
         }
 
+        // MARK: - Payment method
+
+        /// Stamped the way currency is, because card is what most receipts are and the
+        /// rest get a tap. Without a default every receipt would need one.
+        @Test("An imported receipt is stamped as card")
+        func importStampsCard() async throws {
+            _ = try await newReceiptID()
+
+            #expect(try fetchAll().first?.paymentMethod == .card)
+        }
+
+        @Test("A tap changes it, and the change is stored")
+        func paymentMethodIsStored() async throws {
+            let id = try await newReceiptID()
+            var change = edit(amount: Decimal(32.90))
+            change.paymentMethod = .cash
+
+            try await store.apply(change, toReceiptWithID: id)
+
+            #expect(try fetchAll().first?.paymentMethod == .cash)
+        }
+
+        /// Receipts captured before the field existed stay unanswered rather than
+        /// claiming to be on a statement, which is what a default of card would do.
+        @Test("A receipt predating the field stays unanswered")
+        func legacyReceiptStaysNil() throws {
+            let context = ModelContext(container)
+            context.insert(Receipt(id: UUID(), relativePath: "Receipts/legacy.heic"))
+            try context.save()
+
+            #expect(try fetchAll().first?.paymentMethod == nil)
+        }
+
+        @Test("Clearing it back to unanswered is allowed")
+        func paymentMethodCanBeCleared() async throws {
+            let id = try await newReceiptID()
+            var cleared = edit(amount: Decimal(12))
+            cleared.paymentMethod = nil
+
+            try await store.apply(cleared, toReceiptWithID: id)
+
+            #expect(try fetchAll().first?.paymentMethod == nil)
+        }
+
         // MARK: - Helpers
 
         /// Imports one receipt and returns its identifier. Imports arrive flagged.

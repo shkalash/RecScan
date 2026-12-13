@@ -217,7 +217,7 @@ extension ImagePipelineSuite {
                 capturedAt: .now, createdAt: .now, modifiedAt: .now,
                 fileName: "Receipts/gone.heic",
                 merchant: nil, amount: nil, currencyCode: nil,
-                note: nil, ocrText: nil,
+                note: nil, ocrText: nil, paymentMethod: nil,
                 categoryID: nil, needsReview: nil
             )
 

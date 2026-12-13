@@ -1500,6 +1500,50 @@
         }
       }
     },
+    "payment.method.card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card"
+          }
+        }
+      }
+    },
+    "payment.method.cash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash"
+          }
+        }
+      }
+    },
+    "payment.method.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid with"
+          }
+        }
+      }
+    },
+    "payment.method.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        }
+      }
+    },
     "pdf.document.creator": {
       "extractionState": "manual",
       "localizations": {
@@ -1835,24 +1879,13 @@
         }
       }
     },
-    "review.shared.applyCategory": {
+    "review.shared.apply": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply Category to All"
-          }
-        }
-      }
-    },
-    "review.shared.applyDate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apply Date to All"
+            "value": "Apply Selected to All"
           }
         }
       }
@@ -1868,13 +1901,24 @@
         }
       }
     },
-    "review.shared.footer": {
+    "review.shared.help": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sets the same value on every receipt below. Anything you have already changed will be overwritten."
+            "value": "Copies the ticked fields onto every receipt below, replacing whatever is there."
+          }
+        }
+      }
+    },
+    "review.shared.help.accessibility": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About applying to all"
           }
         }
       }
