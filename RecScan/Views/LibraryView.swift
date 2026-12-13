@@ -69,8 +69,8 @@ struct LibraryView: View {
         // each other out. See `FileImportMode`.
         .fileImporter(
             isPresented: isPickingFiles,
-            allowedContentTypes: model.fileImportMode?.contentTypes ?? [],
-            allowsMultipleSelection: model.fileImportMode?.allowsMultipleSelection ?? false
+            allowedContentTypes: (model.fileImportMode ?? .idle).contentTypes,
+            allowsMultipleSelection: (model.fileImportMode ?? .idle).allowsMultipleSelection
         ) { outcome in
             let mode = model.fileImportMode
             model.fileImportMode = nil

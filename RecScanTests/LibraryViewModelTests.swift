@@ -358,6 +358,15 @@ struct LibraryViewModelTests {
         #expect(FileImportMode.receipts.allowsMultipleSelection)
     }
 
+    /// An importer configured with no types lets the user select nothing, and UIKit says
+    /// so on every body pass. The picker is configured even while closed, so there has to
+    /// be something sensible to fall back to.
+    @Test("Every mode offers at least one content type")
+    func noModeIsEmpty() {
+        #expect(FileImportMode.allCases.allSatisfy { !$0.contentTypes.isEmpty })
+        #expect(!FileImportMode.idle.contentTypes.isEmpty)
+    }
+
     @Test("Choosing a route puts the picker into exactly that mode")
     func fileImportModeIsExclusive() {
         let model = LibraryViewModel()
