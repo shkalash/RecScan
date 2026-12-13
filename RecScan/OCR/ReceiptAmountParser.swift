@@ -15,14 +15,40 @@ import Foundation
 /// `ocrText` is already real text, get the same treatment for free.
 ///
 /// ## The ranking is a heuristic
-/// Largest wins, which is right on an ordinary receipt and wrong when a bigger number
-/// appears — cash tendered, a pre-discount subtotal, an account number with two decimals.
+/// Largest wins, which is right on a card receipt and wrong when a bigger number appears.
 /// The rest are offered as alternatives rather than discarded, because there is no reliable
-/// way to tell those cases apart without reading the labels.
+/// way to tell most of those cases apart without reading the labels.
+///
+/// ## Cash receipts, and why largest alone was wrong
+/// Paying cash prints three numbers — payable, tendered, change — and largest picks the
+/// tendered. Measured against real receipts that is not a rare edge: a 13.20 shop paid with
+/// a 100.00 note was pre-filled as 100.00, off by 86.80, and these are precisely the
+/// receipts that matter most here because cash spending appears on no card statement.
+///
+/// The three are related by arithmetic, so they can be found without reading a single
+/// label: `payable + change = tendered`. Which addend is the payable then comes from how
+/// often each is printed — see `AmountCandidate.occurrences`.
+///
+/// **A VAT block satisfies the same equation**, which is the trap. These receipts print
+/// `net + VAT = total`, and at Israel's 18% the VAT is 18/118 of the total — so 19.32 plus
+/// 3.48 making 22.80 looks exactly like a change triple and would pick the net or the VAT
+/// over the real total. Triples whose smaller addend sits at a known VAT ratio are
+/// therefore rejected outright.
 enum ReceiptAmountParser {
 
     /// Digits with a two-digit fraction, optionally grouped: `52.30`, `1,234.56`, `1.234,56`.
     private static let pattern = #"\d+(?:[.,]\d{3})*[.,]\d{2}"#
+
+    /// VAT-inclusive ratios of tax to total, which a `net + VAT = total` block matches.
+    ///
+    /// Israel moved from 17% to 18% in January 2025, so receipts of both rates are in
+    /// circulation. The tolerance is deliberately tight: a 15% rate would sit at 0.1304,
+    /// and a real change triple has been seen at 0.132 — a wide band would reject it.
+    private static let vatRatios: [Decimal] = [
+        Decimal(18) / Decimal(118),
+        Decimal(17) / Decimal(117)
+    ]
+    private static let vatRatioTolerance = Decimal(string: "0.003")!
 
     /// Every amount found, largest first, without duplicates.
     static func candidates(in text: String?) -> [AmountCandidate] {
@@ -33,22 +59,65 @@ enum ReceiptAmountParser {
         let full = text as NSString
         let matches = regex.matches(in: text, range: NSRange(location: 0, length: full.length))
 
-        var seen = Set<Decimal>()
-        var found: [AmountCandidate] = []
+        // Counted before de-duplicating: how often a value is printed is the only signal
+        // separating the payable from the cash tendered.
+        var counts: [Decimal: Int] = [:]
+        var firstText: [Decimal: String] = [:]
+        var order: [Decimal] = []
 
         for match in matches where isStandalone(match.range, in: full) {
             let matched = full.substring(with: match.range)
-            guard let value = decimal(from: matched), value > 0, !seen.contains(value) else { continue }
-            seen.insert(value)
-            found.append(AmountCandidate(value: value, text: matched))
+            guard let value = decimal(from: matched), value > 0 else { continue }
+            if counts[value] == nil {
+                firstText[value] = matched
+                order.append(value)
+            }
+            counts[value, default: 0] += 1
         }
 
-        return found.sorted { $0.value > $1.value }
+        return order
+            .map { AmountCandidate(value: $0, text: firstText[$0] ?? "", occurrences: counts[$0] ?? 1) }
+            .sorted { $0.value > $1.value }
     }
 
-    /// The value to offer first.
+    /// The value to offer first: the amount payable where one can be identified, else the
+    /// largest number on the receipt.
     static func bestGuess(in text: String?) -> AmountCandidate? {
-        candidates(in: text).first
+        let found = candidates(in: text)
+        return amountPayable(among: found) ?? found.first
+    }
+
+    /// The payable half of a `payable + change = tendered` triple, if the receipt holds one.
+    ///
+    /// Returns `nil` rather than guessing whenever the evidence is thin — an ambiguous
+    /// triple leaves the caller on the largest-wins default, which is right for the card
+    /// receipts that make up most of the library.
+    static func amountPayable(among candidates: [AmountCandidate]) -> AmountCandidate? {
+        for tendered in candidates {
+            // A till prints the cash tendered once. A value printed twice is a total, not
+            // a note handed over, so it cannot be the top of the triple.
+            guard tendered.occurrences == 1 else { continue }
+
+            for (index, first) in candidates.enumerated() {
+                for second in candidates[(index + 1)...] {
+                    guard first.value + second.value == tendered.value else { continue }
+                    guard !isVATSplit(first.value, second.value, of: tendered.value) else { continue }
+
+                    // The payable is printed again as the amount paid; the change is not.
+                    let repeated = [first, second].filter { $0.occurrences > 1 }
+                    guard repeated.count == 1 else { continue }
+                    return repeated[0]
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Whether `a + b = total` is a tax block rather than a cash payment.
+    private static func isVATSplit(_ a: Decimal, _ b: Decimal, of total: Decimal) -> Bool {
+        guard total > 0 else { return false }
+        let ratio = min(a, b) / total
+        return vatRatios.contains { abs(ratio - $0) <= vatRatioTolerance }
     }
 
     // MARK: - Private

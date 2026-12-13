@@ -13,6 +13,12 @@ struct AmountCandidate: Sendable, Equatable, Identifiable {
     let value: Decimal
     /// The matched substring, exactly as recognised.
     let text: String
+    /// How many times this value is printed on the receipt.
+    ///
+    /// Distinguishes the two halves of a change triple: a till prints the amount payable
+    /// twice — as the total and again as the amount paid — while the cash tendered and the
+    /// change each appear once. See `ReceiptAmountParser`.
+    let occurrences: Int
 
     var id: String { "\(text)-\(value)" }
 }
