@@ -128,7 +128,7 @@ explicit `CGContext` with `noneSkipLast` instead.
 
 ## Testing
 
-Swift Testing, run against the Simulator. 386 tests in 36 suites.
+Swift Testing, run against the Simulator. 392 tests in 36 suites.
 
 Suites that encode images are nested under `ImagePipelineSuite`, which is `.serialized`.
 The Simulator's HEVC encoder is a shared resource with a bounded connection count: six
@@ -299,8 +299,16 @@ with nothing to separate or lose.
 
 Per receipt: date, amount payable, **whether a person verified that amount**, currency,
 payment route, masked card digits as printed, the page it is on, whether the page was
-readable at all, the name of the file it arrived as if it was not a photograph, and
-whether another receipt shares its date and amount. Merchant and
+readable at all, the name of the file it arrived as if it was not a photograph, anything
+typed in its note, and whether another receipt shares its date and amount.
+
+The position is a **page and a slot**, not a page alone. A two-up export puts 156 receipts
+on 78 pages, so a page number names a pair rather than a receipt.
+
+**Do not merge exported PDFs.** Measured: re-saving through a viewer keeps the record, but
+merging two exports keeps only the first file's — now describing a document with twice the
+pages and wrong positions, which is worse than losing it. Select both months in one export
+instead. Merchant and
 category are deliberately absent — both are read off the page better than this app records
 them, and an empty column invites a blank to be read as a fact.
 

@@ -46,8 +46,14 @@ struct ReceiptSidecar: Codable, Equatable, Sendable {
         /// Masked card digits exactly as printed. An Apple Pay token or a meal card rather
         /// than the account itself, so it needs mapping against the statements.
         let cardLast4: String?
-        /// Where this receipt is in the exported PDF, so a finding can be looked up.
+        /// Which page of the exported PDF this receipt is on.
         let pageInReport: Int
+        /// Which slot on that page, counting from the top.
+        ///
+        /// A page number alone does not identify a receipt: the two-up layout puts two on
+        /// every page, so 78 pages can hold 156 receipts and "page 7" names a pair rather
+        /// than one of them.
+        let slotInPage: Int
         /// The file name this receipt arrived as, when it was something better than a
         /// photograph — a PDF, typically an emailed receipt.
         ///
@@ -57,6 +63,12 @@ struct ReceiptSidecar: Codable, Equatable, Sendable {
         /// True when recognition produced nothing usable, so no figure here was derived
         /// from the page and the image itself has to be read.
         let unreadable: Bool
+        /// Whatever was typed in the receipt's note field, when anything was.
+        ///
+        /// The escape hatch for what the record cannot express. A split payment is the
+        /// case in hand: `payment` holds one value, so a receipt settled partly by meal
+        /// card and partly in cash can only say so here until splits are modelled.
+        let note: String?
         /// True when another exported receipt shares this date and amount. Flagged, never
         /// merged: two identical coffees on one day are two receipts, and so is the same
         /// invoice sent twice — telling them apart is not this app's job.
@@ -71,7 +83,9 @@ struct ReceiptSidecar: Codable, Equatable, Sendable {
             case cardLast4 = "card_last4"
             case originalFile = "original_file"
             case pageInReport = "page_in_report"
+            case slotInPage = "slot_in_page"
             case unreadable
+            case note
             case possibleDuplicate = "possible_duplicate"
         }
     }
@@ -111,9 +125,11 @@ extension ReceiptSidecar {
                 payment: receipt.paymentMethod?.rawValue,
                 cardLast4: ReceiptCardParser.cardEnding(in: receipt.ocrText),
                 pageInReport: index / max(slotsPerPage, 1) + 1,
+                slotInPage: index % max(slotsPerPage, 1) + 1,
                 originalFile: receipt.originalRelativePath
                     .map { URL(fileURLWithPath: $0).lastPathComponent },
                 unreadable: isUnreadable(receipt),
+                note: receipt.note.flatMap { $0.isEmpty ? nil : $0 },
                 possibleDuplicate: duplicateKey(for: receipt).map { duplicates.contains($0) } ?? false
             )
         }

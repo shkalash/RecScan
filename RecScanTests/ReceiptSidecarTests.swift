@@ -20,6 +20,7 @@ extension ImagePipelineSuite {
             amountConfirmed: Bool = true,
             currency: String? = "ILS",
             payment: PaymentMethod? = .card,
+            note: String? = nil,
             ocrText: String? = "32.90"
         ) -> ReceiptSnapshot {
             let id = UUID()
@@ -28,7 +29,7 @@ extension ImagePipelineSuite {
                 id: id, capturedAt: date, createdAt: date, modifiedAt: date,
                 relativePath: "Receipts/\(id.uuidString).heic",
                 merchant: nil, amount: amount, currencyCode: currency,
-                note: nil, ocrText: ocrText, categoryID: nil,
+                note: note, ocrText: ocrText, categoryID: nil,
                 paymentMethod: payment, amountConfirmed: amountConfirmed, originalRelativePath: nil, needsReview: false
             )
         }
@@ -98,6 +99,60 @@ extension ImagePipelineSuite {
             let pages = sidecar(receipts, slotsPerPage: 2).receipts.map(\.pageInReport)
 
             #expect(pages == [1, 1, 2, 2, 3])
+        }
+
+        /// A page number alone does not identify a receipt in a two-up export: 78 pages
+        /// held 156 receipts, and "page 7" named a pair rather than one of them.
+        @Test("The slot says which receipt on the page is meant")
+        func slotIdentifiesTheReceiptOnThePage() {
+            let receipts = (0..<5).map { snapshot(day: $0 + 1) }
+
+            let entries = sidecar(receipts, slotsPerPage: 2).receipts
+
+            #expect(entries.map(\.slotInPage) == [1, 2, 1, 2, 1])
+            // Page and slot together are unique, which is the property that matters.
+            let references = entries.map { "\($0.pageInReport)-\($0.slotInPage)" }
+            #expect(Set(references).count == entries.count)
+        }
+
+        @Test("One per page puts every receipt in slot one")
+        func onePerPageIsAlwaysSlotOne() {
+            let receipts = (0..<3).map { snapshot(day: $0 + 1) }
+
+            #expect(sidecar(receipts).receipts.allSatisfy { $0.slotInPage == 1 })
+        }
+
+        @Test("Four per page numbers the slots one to four")
+        func fourPerPage() {
+            let receipts = (0..<6).map { snapshot(day: $0 + 1) }
+
+            let entries = sidecar(receipts, slotsPerPage: 4).receipts
+
+            #expect(entries.map(\.pageInReport) == [1, 1, 1, 1, 2, 2])
+            #expect(entries.map(\.slotInPage) == [1, 2, 3, 4, 1, 2])
+        }
+
+        // MARK: - The note
+
+        /// The escape hatch for what the record cannot express. A split payment is the
+        /// case in hand: `payment` holds one value, so "Cibus 47.84 + cash 23.90" can
+        /// only travel here until splits are modelled.
+        @Test("A typed note is carried through")
+        func noteIsCarried() throws {
+            let entry = try #require(
+                sidecar([snapshot(note: "Cibus 47.84 + cash 23.90")]).receipts.first
+            )
+
+            #expect(entry.note == "Cibus 47.84 + cash 23.90")
+        }
+
+        @Test("No note reports nothing rather than an empty string")
+        func absentNoteIsNull() throws {
+            let blank = try #require(sidecar([snapshot(note: "")]).receipts.first)
+            let missing = try #require(sidecar([snapshot(note: nil)]).receipts.first)
+
+            #expect(blank.note == nil)
+            #expect(missing.note == nil)
         }
 
         @Test("One per page numbers them in order")
