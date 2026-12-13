@@ -31,6 +31,14 @@ struct ArchiveManifest: Codable, Equatable {
         let ocrText: String?
         /// Optional so archives written before the field existed still decode.
         let paymentMethod: PaymentMethod?
+        /// Whether a person checked the amount. Absent in archives predating the flag,
+        /// where it reads as unverified -- the truthful answer for them.
+        let amountConfirmed: Bool?
+        /// Path of the receipt's original file inside the archive, when it had one.
+        ///
+        /// Carried so a restore does not silently turn every digital receipt back into a
+        /// photograph, which is the one thing keeping originals exists to prevent.
+        let originalFileName: String?
         /// Points at an entry in the manifest's `categories`.
         let categoryID: UUID?
         /// Optional so a v1 archive, which has no such key, still decodes. Read through
@@ -39,6 +47,9 @@ struct ArchiveManifest: Codable, Equatable {
 
         /// v1 archives predate the flag; absent means "already reviewed".
         var requiresReview: Bool { needsReview ?? false }
+
+        /// Archives predating the flag cannot claim anything was checked.
+        var amountWasConfirmed: Bool { amountConfirmed ?? false }
 
         var decimalAmount: Decimal? {
             guard let amount else { return nil }
@@ -65,7 +76,7 @@ struct ArchiveManifest: Codable, Equatable {
 
     var categoryList: [Category] { categories ?? [] }
 
-    static let currentFormatVersion = 2
+    static let currentFormatVersion = 3
     static let applicationName = "RecScan"
 
     init(exportedAt: Date, entries: [Entry], categories: [Category] = []) {
@@ -83,6 +94,8 @@ extension ArchiveManifest {
     enum Layout {
         static let manifestFileName = "manifest.json"
         static let imagesDirectoryName = "Receipts"
+        /// Holds the file a receipt arrived as, for the ones that had one.
+        static let originalsDirectoryName = "Originals"
         static let archiveFileExtension = "zip"
         static let fileNamePrefix = "RecScan-Archive-"
     }
@@ -104,7 +117,7 @@ extension ArchiveManifest {
 }
 
 extension ArchiveManifest.Entry {
-    init(_ receipt: ReceiptSnapshot, fileName: String) {
+    init(_ receipt: ReceiptSnapshot, fileName: String, originalFileName: String? = nil) {
         self.init(
             id: receipt.id,
             capturedAt: receipt.capturedAt,
@@ -117,6 +130,8 @@ extension ArchiveManifest.Entry {
             note: receipt.note,
             ocrText: receipt.ocrText,
             paymentMethod: receipt.paymentMethod,
+            amountConfirmed: receipt.amountConfirmed,
+            originalFileName: originalFileName,
             categoryID: receipt.categoryID,
             needsReview: receipt.needsReview
         )

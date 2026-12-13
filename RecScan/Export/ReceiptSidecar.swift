@@ -48,6 +48,12 @@ struct ReceiptSidecar: Codable, Equatable, Sendable {
         let cardLast4: String?
         /// Where this receipt is in the exported PDF, so a finding can be looked up.
         let pageInReport: Int
+        /// The file name this receipt arrived as, when it was something better than a
+        /// photograph — a PDF, typically an emailed receipt.
+        ///
+        /// Present means the pages in the report are that document's own, so the text in
+        /// them is real text rather than a picture of it.
+        let originalFile: String?
         /// True when recognition produced nothing usable, so no figure here was derived
         /// from the page and the image itself has to be read.
         let unreadable: Bool
@@ -63,6 +69,7 @@ struct ReceiptSidecar: Codable, Equatable, Sendable {
             case currency
             case payment
             case cardLast4 = "card_last4"
+            case originalFile = "original_file"
             case pageInReport = "page_in_report"
             case unreadable
             case possibleDuplicate = "possible_duplicate"
@@ -104,6 +111,8 @@ extension ReceiptSidecar {
                 payment: receipt.paymentMethod?.rawValue,
                 cardLast4: ReceiptCardParser.cardEnding(in: receipt.ocrText),
                 pageInReport: index / max(slotsPerPage, 1) + 1,
+                originalFile: receipt.originalRelativePath
+                    .map { URL(fileURLWithPath: $0).lastPathComponent },
                 unreadable: isUnreadable(receipt),
                 possibleDuplicate: duplicateKey(for: receipt).map { duplicates.contains($0) } ?? false
             )

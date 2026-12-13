@@ -91,9 +91,37 @@ struct ImageFileStore: ImageFileStoring {
 
     // MARK: - Private
 
+    // MARK: - Original files
+
+    @discardableResult
+    func writeOriginal(_ data: Data, for id: UUID, fileExtension: String) throws -> String {
+        let path = "\(StorageConstants.originalDirectoryName)/\(id.uuidString).\(fileExtension)"
+        let url = absoluteURL(forRelativePath: path)
+
+        try createDirectoryIfNeeded(named: StorageConstants.originalDirectoryName)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
+        return path
+    }
+
+    func originalData(atRelativePath relativePath: String) -> Data? {
+        // Absence is ordinary -- most receipts are photographs and never had an original
+        // -- so this answers with nil rather than throwing.
+        try? Data(contentsOf: absoluteURL(forRelativePath: relativePath), options: .mappedIfSafe)
+    }
+
+    func deleteOriginal(relativePath: String) throws {
+        let url = absoluteURL(forRelativePath: relativePath)
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return }
+        try FileManager.default.removeItem(at: url)
+    }
+
     private func createImageDirectoryIfNeeded() throws {
-        let directory = directoryProvider.documentsDirectory
-            .appending(path: StorageConstants.imageDirectoryName)
+        try createDirectoryIfNeeded(named: StorageConstants.imageDirectoryName)
+    }
+
+    /// Creates a container subdirectory with the same protection as the receipts it holds.
+    private func createDirectoryIfNeeded(named name: String) throws {
+        let directory = directoryProvider.documentsDirectory.appending(path: name)
         guard !FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) else { return }
 
         try FileManager.default.createDirectory(

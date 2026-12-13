@@ -66,7 +66,12 @@ enum PDFReceiptReader {
                 ),
                 // Joined in page order, so an amount on the last page is still found and
                 // the search index covers the whole document.
-                ocrText: joined
+                ocrText: joined,
+                // The source is kept as well as rasterised. The render is what the grid,
+                // the thumbnails and the zoom view run on; the original is what the
+                // export sends, so a receipt that arrived as text leaves as text.
+                originalData: data,
+                originalFileExtension: StorageConstants.pdfFileExtension
             )
         ]
     }

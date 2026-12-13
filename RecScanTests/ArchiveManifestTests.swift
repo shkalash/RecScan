@@ -18,6 +18,8 @@ struct ArchiveManifestTests {
             note: "lunch",
             ocrText: "TOTAL 12.50",
             paymentMethod: .card,
+            amountConfirmed: true,
+            originalFileName: nil,
             categoryID: nil,
             needsReview: true
         )
@@ -90,7 +92,7 @@ struct ArchiveManifestTests {
         #expect(manifest.entries[0].requiresReview == false)
     }
 
-    @Test("Categories round trip in a v2 manifest")
+    @Test("Categories round trip in a written manifest")
     func categoriesRoundTrip() throws {
         let category = ArchiveManifest.Category(id: UUID(), name: "Fuel")
         let manifest = ArchiveManifest(
@@ -103,7 +105,7 @@ struct ArchiveManifestTests {
         let decoded = try ArchiveManifest.makeDecoder().decode(ArchiveManifest.self, from: data)
 
         #expect(decoded.categoryList == [category])
-        #expect(decoded.formatVersion == 2)
+        #expect(decoded.formatVersion == ArchiveManifest.currentFormatVersion)
     }
 
     @Test("The manifest records its format version")

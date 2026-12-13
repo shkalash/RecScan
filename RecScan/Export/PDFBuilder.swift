@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import PDFKit
 import UIKit
 
 /// Renders selected receipts into a single PDF file.
@@ -219,6 +220,16 @@ struct PDFBuilder: Sendable {
             )
         }
 
+        // A receipt that arrived as a PDF is drawn from that PDF, not from the picture we
+        // made of it. The glyphs stay glyphs, so the exported file is still machine
+        // readable -- which is the whole reason the original is kept.
+        if drawOriginalPDF(for: receipt, in: imageRect) {
+            if options.includeSearchableText, let ocrText = receipt.ocrText, !ocrText.isEmpty {
+                drawSearchableText(ocrText, in: imageRect)
+            }
+            return
+        }
+
         // Loaded here, released at the end of the enclosing page's autoreleasepool.
         if let image = try? fileStore.fullResolutionImage(atRelativePath: receipt.relativePath) {
             let target = Self.aspectFitRect(for: image.size, in: imageRect)
@@ -237,6 +248,58 @@ struct PDFBuilder: Sendable {
         if options.includeSearchableText, let ocrText = receipt.ocrText, !ocrText.isEmpty {
             drawSearchableText(ocrText, in: imageRect)
         }
+    }
+
+    /// Draws a receipt's original PDF into `rect`, if it has one.
+    ///
+    /// - Returns: `true` when the original supplied the content, so the caller can skip
+    ///   the rasterised fallback.
+    ///
+    /// ## Why the pages are stacked rather than given a page each
+    /// The export's layout puts one, two or four receipts on a page, and the sidecar's
+    /// page numbers are computed from that. Letting a three-page original claim three
+    /// pages of its own would break both. Stacking them inside the slot keeps one receipt
+    /// in one place, exactly as the rasterised version does -- `ImageStitcher` makes the
+    /// same choice for the same reason.
+    private func drawOriginalPDF(for receipt: ReceiptSnapshot, in rect: CGRect) -> Bool {
+        guard let path = receipt.originalRelativePath,
+              let data = fileStore.originalData(atRelativePath: path),
+              let document = PDFDocument(data: data),
+              document.pageCount > 0
+        else { return false }
+
+        let pages = (0..<document.pageCount).compactMap { document.page(at: $0) }
+        let boxes = pages.map { $0.bounds(for: .mediaBox) }
+        guard let width = boxes.map({ $0.width }).max(), width > 0 else { return false }
+
+        // Scaled to a common width first, the way the stitched image is, so a mixed-size
+        // document does not step in and out as it goes down the slot.
+        let heights = boxes.map { $0.height * (width / $0.width) }
+        let totalHeight = heights.reduce(0, +)
+        guard totalHeight > 0 else { return false }
+
+        let scale = min(rect.width / width, rect.height / totalHeight)
+        let drawnWidth = width * scale
+        var cursorY = rect.minY + (rect.height - totalHeight * scale) / 2
+        let originX = rect.minX + (rect.width - drawnWidth) / 2
+
+        guard let context = UIGraphicsGetCurrentContext() else { return false }
+
+        for (page, height) in zip(pages, heights) {
+            let box = page.bounds(for: .mediaBox)
+            let target = CGRect(x: originX, y: cursorY, width: drawnWidth, height: height * scale)
+
+            context.saveGState()
+            // PDF pages are drawn bottom-up, so the context is flipped for each one.
+            context.translateBy(x: target.minX, y: target.maxY)
+            context.scaleBy(x: target.width / box.width, y: -(target.height / box.height))
+            context.translateBy(x: -box.minX, y: -box.minY)
+            page.draw(with: .mediaBox, to: context)
+            context.restoreGState()
+
+            cursorY += height * scale
+        }
+        return true
     }
 
     /// Header line: date on the left, merchant in the middle, amount on the right.

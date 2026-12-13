@@ -218,11 +218,12 @@ extension ImagePipelineSuite {
                 fileName: "Receipts/gone.heic",
                 merchant: nil, amount: nil, currencyCode: nil,
                 note: nil, ocrText: nil, paymentMethod: nil,
+                amountConfirmed: nil, originalFileName: nil,
                 categoryID: nil, needsReview: nil
             )
 
             let result = try await library.store.importArchived(
-                [ArchiveImporter.StagedReceipt(entry: entry, imageData: nil)], categories: []
+                [ArchiveImporter.StagedReceipt(entry: entry, imageData: nil, originalData: nil)], categories: []
             )
 
             #expect(result.missingImages == 1)

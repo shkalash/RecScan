@@ -29,7 +29,7 @@ extension ImagePipelineSuite {
                 relativePath: "Receipts/\(id.uuidString).heic",
                 merchant: nil, amount: amount, currencyCode: currency,
                 note: nil, ocrText: ocrText, categoryID: nil,
-                paymentMethod: payment, amountConfirmed: amountConfirmed, needsReview: false
+                paymentMethod: payment, amountConfirmed: amountConfirmed, originalRelativePath: nil, needsReview: false
             )
         }
 
@@ -224,7 +224,7 @@ private struct ImageLibrary {
             relativePath: path,
             merchant: nil, amount: Decimal(string: "32.90"), currencyCode: "ILS",
             note: nil, ocrText: "32.90", categoryID: nil,
-            paymentMethod: .card, amountConfirmed: true, needsReview: false
+            paymentMethod: .card, amountConfirmed: true, originalRelativePath: nil, needsReview: false
         )
     }
 }

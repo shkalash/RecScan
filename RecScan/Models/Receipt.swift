@@ -62,6 +62,14 @@ final class Receipt {
     /// was missed.
     var needsReview: Bool = false
 
+    /// Path to the file this receipt arrived as, relative to Documents, when it was
+    /// something better than a photograph.
+    ///
+    /// `nil` for anything scanned or photographed — there the image *is* the original.
+    /// Set for imported PDFs, whose text is real text and worth keeping: rasterising one
+    /// turns a perfect machine-readable receipt into a picture of itself.
+    var originalRelativePath: String?
+
     /// Whether a person put this amount here, rather than accepting a suggestion.
     ///
     /// Recognition pre-fills the amount, and a pre-fill that was never looked at is
@@ -106,6 +114,7 @@ final class Receipt {
         categoryID: UUID? = nil,
         paymentMethod: PaymentMethod? = nil,
         amountConfirmed: Bool = false,
+        originalRelativePath: String? = nil,
         needsReview: Bool = false,
         searchIndex: String = ""
     ) {
@@ -122,6 +131,7 @@ final class Receipt {
         self.categoryID = categoryID
         self.paymentMethod = paymentMethod
         self.amountConfirmed = amountConfirmed
+        self.originalRelativePath = originalRelativePath
         self.needsReview = needsReview
         self.searchIndex = searchIndex
     }

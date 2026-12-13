@@ -73,6 +73,13 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
             // Same order as capture: file first, so a failed save leaves a stray file
             // rather than a row pointing at nothing.
             let relativePath = try fileStore.write(item.image, for: id)
+            // Written before the row, like the image: a stray file with no row is
+            // invisible, while a row pointing at a file that was never written is not.
+            let originalPath = try item.originalData.flatMap { data in
+                try item.originalFileExtension.map { ext in
+                    try fileStore.writeOriginal(data, for: id, fileExtension: ext)
+                }
+            }
             let now = Date()
 
             let receipt = Receipt(
@@ -87,6 +94,7 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
                 // ones that are not get a tap in the review sheet. Receipts captured
                 // before this field existed stay nil rather than claiming to be card.
                 paymentMethod: .card,
+                originalRelativePath: originalPath,
                 // Everything imported is flagged until it has been through the review
                 // sheet. A confident date does not make a receipt reviewed -- merchant,
                 // amount and category are all still empty.
@@ -175,13 +183,19 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
         for id in ids {
             guard let receipt = try fetchReceipt(id: id) else { continue }
             let relativePath = receipt.relativePath
+            let originalPath = receipt.originalRelativePath
             modelContext.delete(receipt)
             do {
                 try fileStore.delete(relativePath: relativePath, id: id)
+                // Deleted in the same breath as the image, so the two cannot drift: an
+                // orphaned original would sit in the container forever, invisible.
+                if let originalPath {
+                    try fileStore.deleteOriginal(relativePath: originalPath)
+                }
             } catch {
                 // A missing or unreadable file must not block the row deletion —
                 // leaving the row behind would show an unopenable receipt forever.
-                logger.error("Failed to delete image for \(id, privacy: .public): \(error)")
+                logger.error("Failed to delete files for \(id, privacy: .public): \(error)")
             }
         }
 
@@ -365,18 +379,29 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
 
             case .insert:
                 let relativePath = try fileStore.write(imageData, for: entry.id)
+                let originalPath = try restoreOriginal(for: staged)
                 modelContext.insert(
-                    makeReceipt(from: entry, relativePath: relativePath, categoryMapping: categoryMapping)
+                    makeReceipt(
+                        from: entry, relativePath: relativePath,
+                        originalRelativePath: originalPath, categoryMapping: categoryMapping
+                    )
                 )
                 result.inserted += 1
 
             case .update:
                 let relativePath = try fileStore.write(imageData, for: entry.id)
+                let originalPath = try restoreOriginal(for: staged)
                 if let existing {
-                    apply(entry, to: existing, relativePath: relativePath, categoryMapping: categoryMapping)
+                    apply(
+                        entry, to: existing, relativePath: relativePath,
+                        originalRelativePath: originalPath, categoryMapping: categoryMapping
+                    )
                 } else {
                     modelContext.insert(
-                        makeReceipt(from: entry, relativePath: relativePath, categoryMapping: categoryMapping)
+                        makeReceipt(
+                            from: entry, relativePath: relativePath,
+                            originalRelativePath: originalPath, categoryMapping: categoryMapping
+                        )
                     )
                 }
                 result.updated += 1
@@ -400,9 +425,28 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
         return mapping[archived] ?? archived
     }
 
+    /// Writes a staged original back to disk, if the archive carried one.
+    ///
+    /// Best effort: a restore that cannot write the original still restores the receipt.
+    /// Losing the crisp copy costs export quality, while failing the whole import over
+    /// it would cost the receipt.
+    private func restoreOriginal(for staged: ArchiveImporter.StagedReceipt) throws -> String? {
+        guard let data = staged.originalData,
+              let ext = staged.originalFileExtension, !ext.isEmpty
+        else { return nil }
+
+        do {
+            return try fileStore.writeOriginal(data, for: staged.entry.id, fileExtension: ext)
+        } catch {
+            logger.error("Archive: could not restore original for \(staged.entry.id, privacy: .public)")
+            return nil
+        }
+    }
+
     private func makeReceipt(
         from entry: ArchiveManifest.Entry,
         relativePath: String,
+        originalRelativePath: String?,
         categoryMapping: [UUID: UUID]
     ) -> Receipt {
         Receipt(
@@ -418,6 +462,8 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
             ocrText: entry.ocrText,
             categoryID: localCategoryID(for: entry.categoryID, mapping: categoryMapping),
             paymentMethod: entry.paymentMethod,
+            amountConfirmed: entry.amountWasConfirmed,
+            originalRelativePath: originalRelativePath,
             needsReview: entry.requiresReview,
             searchIndex: ReceiptSearchIndex.make(
                 merchant: entry.merchant,
@@ -431,6 +477,7 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
         _ entry: ArchiveManifest.Entry,
         to receipt: Receipt,
         relativePath: String,
+        originalRelativePath: String?,
         categoryMapping: [UUID: UUID]
     ) {
         receipt.capturedAt = entry.capturedAt
@@ -443,6 +490,8 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
         receipt.note = entry.note
         receipt.ocrText = entry.ocrText
         receipt.paymentMethod = entry.paymentMethod
+        receipt.amountConfirmed = entry.amountWasConfirmed
+        receipt.originalRelativePath = originalRelativePath
         receipt.categoryID = localCategoryID(for: entry.categoryID, mapping: categoryMapping)
         receipt.needsReview = entry.requiresReview
         receipt.searchIndex = ReceiptSearchIndex.make(

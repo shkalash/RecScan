@@ -15,6 +15,14 @@ struct ArchiveImporter: Sendable {
         let entry: ArchiveManifest.Entry
         /// `nil` when the manifest listed an image the archive does not actually contain.
         let imageData: Data?
+        /// The file this receipt originally arrived as, when the archive carries one.
+        let originalData: Data?
+
+        /// The original's extension, taken from its archived name so the restored file
+        /// stays openable by whatever handles that type.
+        var originalFileExtension: String? {
+            entry.originalFileName.map { URL(fileURLWithPath: $0).pathExtension }
+        }
     }
 
     /// Opens `url` and returns everything it holds.
@@ -52,7 +60,12 @@ struct ArchiveImporter: Sendable {
 
         let staged = manifest.entries.map { entry in
             let imageData = archive[entry.fileName].flatMap { try? extract($0, from: archive) }
-            return StagedReceipt(entry: entry, imageData: imageData)
+            // Absent for photographs, and for archives written before originals were
+            // kept. Neither is an error -- the image is still the receipt.
+            let originalData = entry.originalFileName
+                .flatMap { archive[$0] }
+                .flatMap { try? extract($0, from: archive) }
+            return StagedReceipt(entry: entry, imageData: imageData, originalData: originalData)
         }
 
         return (manifest, staged)

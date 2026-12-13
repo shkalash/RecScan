@@ -65,7 +65,26 @@ struct ArchiveExporter: Sendable {
                 continue
             }
 
-            entries.append(ArchiveManifest.Entry(receipt, fileName: path))
+            // Best effort: a receipt whose original has gone missing is still worth
+            // archiving as its image, so a failure here costs the original, not the row.
+            var originalPath: String?
+            if let stored = receipt.originalRelativePath {
+                let originalName = URL(fileURLWithPath: stored).lastPathComponent
+                let candidate = "\(ArchiveManifest.Layout.originalsDirectoryName)/\(originalName)"
+                do {
+                    try archive.addEntry(
+                        with: candidate,
+                        fileURL: fileStore.absoluteURL(forRelativePath: stored)
+                    )
+                    originalPath = candidate
+                } catch {
+                    logger.error("Archive: original unreadable for \(receipt.id, privacy: .public)")
+                }
+            }
+
+            entries.append(
+                ArchiveManifest.Entry(receipt, fileName: path, originalFileName: originalPath)
+            )
         }
 
         let used = Set(entries.compactMap(\.categoryID))

@@ -24,6 +24,7 @@ struct ReceiptSnapshot: Sendable, Identifiable, Hashable {
     let categoryID: UUID?
     let paymentMethod: PaymentMethod?
     let amountConfirmed: Bool
+    let originalRelativePath: String?
     let needsReview: Bool
 }
 
@@ -43,6 +44,7 @@ extension ReceiptSnapshot {
             categoryID: receipt.categoryID,
             paymentMethod: receipt.paymentMethod,
             amountConfirmed: receipt.amountConfirmed,
+            originalRelativePath: receipt.originalRelativePath,
             needsReview: receipt.needsReview
         )
     }

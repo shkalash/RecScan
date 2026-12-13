@@ -128,7 +128,7 @@ explicit `CGContext` with `noneSkipLast` instead.
 
 ## Testing
 
-Swift Testing, run against the Simulator. 377 tests in 35 suites.
+Swift Testing, run against the Simulator. 386 tests in 36 suites.
 
 Suites that encode images are nested under `ImagePipelineSuite`, which is `.serialized`.
 The Simulator's HEVC encoder is a shared resource with a bounded connection count: six
@@ -155,6 +155,13 @@ Four routes, all landing in the same review sheet:
   library permission prompt
 - **Import Files** — images and PDFs, multi-select
 - **Share to RecScan** from any other app, via the share extension
+
+**A PDF keeps the file it arrived as.** It is still rasterised — the grid, thumbnails and
+zoom all run on one image per receipt, and a PDF cannot serve those without a rasteriser
+on every screen — but the source is stored alongside, and the export draws the pages from
+*that*. So a receipt that arrived as text leaves as text. Rasterising an emailed receipt
+turns something perfectly machine-readable into a picture of itself, and anything reading
+the export later is then guessing at words that were never in doubt.
 
 A **multi-page PDF** becomes one receipt, its pages stacked into a single tall image. A
 receipt long enough to need a second page is still one purchase; a row per page turned one
@@ -292,7 +299,8 @@ with nothing to separate or lose.
 
 Per receipt: date, amount payable, **whether a person verified that amount**, currency,
 payment route, masked card digits as printed, the page it is on, whether the page was
-readable at all, and whether another receipt shares its date and amount. Merchant and
+readable at all, the name of the file it arrived as if it was not a photograph, and
+whether another receipt shares its date and amount. Merchant and
 category are deliberately absent — both are read off the page better than this app records
 them, and an empty column invites a blank to be read as a fact.
 
@@ -310,6 +318,11 @@ stale the moment a receipt is edited.
 stay readable without this app, which a copy of the SwiftData store would not — and a
 store copy is a trap besides, since SQLite runs in WAL mode and the `-wal` sidecar
 routinely holds newer data than the `.store` itself.
+
+Archives carry the original files too, and the format is at version 3. Without them a
+restore would quietly turn every digital receipt back into a photograph — undoing the one
+thing keeping originals exists to prevent. Older archives still import: the new keys are
+optional and read as absent.
 
 Getting one back onto the phone works three ways: the in-app file picker, dragging it into
 the app's folder in Finder (`UIFileSharingEnabled`), or AirDropping it and choosing

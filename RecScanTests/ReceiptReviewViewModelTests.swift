@@ -27,6 +27,7 @@ struct ReceiptReviewViewModelTests {
             categoryID: categoryID,
             paymentMethod: .card,
             amountConfirmed: true,
+            originalRelativePath: nil,
             needsReview: true
         )
     }
@@ -239,6 +240,7 @@ struct ReceiptReviewViewModelTests {
             categoryID: nil,
             paymentMethod: .card,
             amountConfirmed: true,
+            originalRelativePath: nil,
             needsReview: true
         )
 

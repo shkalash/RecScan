@@ -30,6 +30,7 @@ struct ExportSummaryTests {
             categoryID: nil,
             paymentMethod: .card,
             amountConfirmed: true,
+            originalRelativePath: nil,
             needsReview: false
         )
     }

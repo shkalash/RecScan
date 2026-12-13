@@ -111,6 +111,7 @@ struct LibraryViewModelTests {
             categoryID: nil,
             paymentMethod: .card,
             amountConfirmed: true,
+            originalRelativePath: nil,
             needsReview: false
         )
     }

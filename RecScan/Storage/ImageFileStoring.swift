@@ -38,4 +38,20 @@ protocol ImageFileStoring: Sendable {
 
     /// Removes the backing file and any cached thumbnail. Succeeds if already absent.
     func delete(relativePath: String, id: UUID) throws
+
+    // MARK: - Original files
+
+    /// Stores the file a receipt arrived as, verbatim.
+    ///
+    /// - Parameter fileExtension: the source's own extension, so the stored file stays
+    ///   openable by whatever handles that type.
+    /// - Returns: the relative path it was written to.
+    @discardableResult
+    func writeOriginal(_ data: Data, for id: UUID, fileExtension: String) throws -> String
+
+    /// Reads a stored original back, or `nil` when the receipt has none.
+    func originalData(atRelativePath relativePath: String) -> Data?
+
+    /// Removes a stored original. Succeeds if already absent.
+    func deleteOriginal(relativePath: String) throws
 }
