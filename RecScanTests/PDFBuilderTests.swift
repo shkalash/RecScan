@@ -43,6 +43,7 @@ extension ImagePipelineSuite {
                 ocrText: ocrText,
                 categoryID: nil,
                 paymentMethod: .card,
+                amountConfirmed: true,
                 needsReview: false
             )
         }

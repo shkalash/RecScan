@@ -81,7 +81,17 @@ struct PDFBuilder: Sendable {
 
         let url = FileManager.default.temporaryDirectory
             .appending(path: Self.fileName(generatedAt: generatedAt))
-        let renderer = UIGraphicsPDFRenderer(bounds: PDFMetrics.pageRect, format: Self.documentFormat)
+        // Built from `ordered`, the same sequence the pages are drawn from, so a page
+        // number in the metadata always points at the page the receipt is actually on.
+        let sidecar = ReceiptSidecar.make(
+            receipts: ordered,
+            slotsPerPage: options.layout.slotsPerPage,
+            generatedAt: generatedAt
+        )
+        let renderer = UIGraphicsPDFRenderer(
+            bounds: PDFMetrics.pageRect,
+            format: Self.documentFormat(sidecar: sidecar)
+        )
 
         try renderer.writePDF(to: url) { context in
             for (pageIndex, slotContents) in pages.enumerated() {
@@ -135,12 +145,22 @@ struct PDFBuilder: Sendable {
     }
 
     /// Document-level metadata written into the PDF catalogue.
-    private static var documentFormat: UIGraphicsPDFRendererFormat {
+    ///
+    /// The sidecar rides in `Subject`, not `Keywords`. `Keywords` is semantically a
+    /// *list*, and PDFKit duly hands it back split on commas — which shreds JSON. The
+    /// payload survives in the file either way (poppler returns it whole), but a reader
+    /// would have to know to reassemble it. `Subject` is a single text field with no
+    /// such semantics. See `ReceiptSidecar` for why it is in the file at all.
+    private static func documentFormat(sidecar: ReceiptSidecar?) -> UIGraphicsPDFRendererFormat {
         let format = UIGraphicsPDFRendererFormat()
-        format.documentInfo = [
+        var info: [String: Any] = [
             kCGPDFContextCreator as String: String(localized: "pdf.document.creator"),
             kCGPDFContextTitle as String: String(localized: "pdf.document.title")
         ]
+        if let encoded = sidecar?.encoded() {
+            info[kCGPDFContextSubject as String] = encoded
+        }
+        format.documentInfo = info
         return format
     }
 

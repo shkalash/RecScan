@@ -23,6 +23,7 @@ struct ReceiptSnapshot: Sendable, Identifiable, Hashable {
     let ocrText: String?
     let categoryID: UUID?
     let paymentMethod: PaymentMethod?
+    let amountConfirmed: Bool
     let needsReview: Bool
 }
 
@@ -41,6 +42,7 @@ extension ReceiptSnapshot {
             ocrText: receipt.ocrText,
             categoryID: receipt.categoryID,
             paymentMethod: receipt.paymentMethod,
+            amountConfirmed: receipt.amountConfirmed,
             needsReview: receipt.needsReview
         )
     }

@@ -24,7 +24,7 @@ struct CategoryReportTests {
             relativePath: "Receipts/\(id.uuidString).heic",
             merchant: nil, amount: amount, currencyCode: currency,
             note: nil, ocrText: nil,
-            categoryID: category, paymentMethod: .card, needsReview: false
+            categoryID: category, paymentMethod: .card, amountConfirmed: true, needsReview: false
         )
     }
 

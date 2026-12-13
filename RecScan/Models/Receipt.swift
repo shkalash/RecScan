@@ -62,6 +62,18 @@ final class Receipt {
     /// was missed.
     var needsReview: Bool = false
 
+    /// Whether a person put this amount here, rather than accepting a suggestion.
+    ///
+    /// Recognition pre-fills the amount, and a pre-fill that was never looked at is
+    /// indistinguishable afterwards from one that was checked — both are just a number in
+    /// a field. Anything reading these figures would treat the two the same and be wrong
+    /// about one of them, so the difference is recorded rather than inferred.
+    ///
+    /// Set by typing in the field or tapping one of the recognised amounts. Opening a
+    /// receipt and saving without touching the amount does not count: looking at a screen
+    /// is not the same as checking a figure against the paper.
+    var amountConfirmed: Bool = false
+
     /// How this receipt was paid for, or `nil` when nobody has said.
     ///
     /// Optional rather than defaulting to `.card`, so receipts captured before the field
@@ -93,6 +105,7 @@ final class Receipt {
         ocrText: String? = nil,
         categoryID: UUID? = nil,
         paymentMethod: PaymentMethod? = nil,
+        amountConfirmed: Bool = false,
         needsReview: Bool = false,
         searchIndex: String = ""
     ) {
@@ -108,6 +121,7 @@ final class Receipt {
         self.ocrText = ocrText
         self.categoryID = categoryID
         self.paymentMethod = paymentMethod
+        self.amountConfirmed = amountConfirmed
         self.needsReview = needsReview
         self.searchIndex = searchIndex
     }

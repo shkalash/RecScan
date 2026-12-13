@@ -26,6 +26,7 @@ struct ReceiptReviewViewModelTests {
             ocrText: nil,
             categoryID: categoryID,
             paymentMethod: .card,
+            amountConfirmed: true,
             needsReview: true
         )
     }
@@ -237,6 +238,7 @@ struct ReceiptReviewViewModelTests {
             ocrText: Self.recognizedReceipt,
             categoryID: nil,
             paymentMethod: .card,
+            amountConfirmed: true,
             needsReview: true
         )
 

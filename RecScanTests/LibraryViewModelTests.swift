@@ -110,6 +110,7 @@ struct LibraryViewModelTests {
             ocrText: nil,
             categoryID: nil,
             paymentMethod: .card,
+            amountConfirmed: true,
             needsReview: false
         )
     }

@@ -150,6 +150,9 @@ struct ReceiptDetailView: View {
                 .keyboardType(.decimalPad)
                 .onChange(of: amountText) { _, text in
                     edit.amount = DecimalParsing.decimal(from: text)
+                    // Typing is checking. Opening the screen and saving is not, so the
+                    // flag is set here rather than on appear or on save.
+                    edit.amountConfirmed = true
                 }
 
             AmountSuggestionRow(
@@ -158,6 +161,7 @@ struct ReceiptDetailView: View {
                 onSelect: { value in
                     amountText = DecimalParsing.editableText(from: value)
                     edit.amount = value
+                    edit.amountConfirmed = true
                 }
             )
 

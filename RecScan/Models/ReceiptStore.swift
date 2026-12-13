@@ -124,6 +124,7 @@ actor ReceiptStore: ReceiptStoring, ModelActor {
         receipt.note = edit.note?.normalisedOrNil
         receipt.categoryID = edit.categoryID
         receipt.paymentMethod = edit.paymentMethod
+        receipt.amountConfirmed = edit.amountConfirmed
         // The derived search column is rewritten here and nowhere else, so it cannot
         // drift out of step with the fields it is built from.
         receipt.searchIndex = ReceiptSearchIndex.make(

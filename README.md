@@ -128,7 +128,7 @@ explicit `CGContext` with `noneSkipLast` instead.
 
 ## Testing
 
-Swift Testing, run against the Simulator. 321 tests in 32 suites.
+Swift Testing, run against the Simulator. 377 tests in 35 suites.
 
 Suites that encode images are nested under `ImagePipelineSuite`, which is `.serialized`.
 The Simulator's HEVC encoder is a shared resource with a bounded connection count: six
@@ -282,6 +282,23 @@ and is a separate question from reporting what was actually spent.
 
 Receipts carrying no amount are counted on their own line rather than omitted: that line
 is how a receipt nobody filled in becomes visible.
+
+### The export carries its own data
+
+The exported PDF has two readers. An accountant wants one file of pages to look at; an
+agent reconciling against card statements wants figures it can match. So the PDF carries a
+JSON record of exactly what it contains, in its `Subject` metadata — one file serving both,
+with nothing to separate or lose.
+
+Per receipt: date, amount payable, **whether a person verified that amount**, currency,
+payment route, masked card digits as printed, the page it is on, whether the page was
+readable at all, and whether another receipt shares its date and amount. Merchant and
+category are deliberately absent — both are read off the page better than this app records
+them, and an empty column invites a blank to be read as a fact.
+
+`Subject` rather than `Keywords`: `Keywords` is semantically a list, and PDFKit returns it
+split on commas, which shreds JSON. Measured, along with the size — 200 receipts is about
+31 KB, 2000 still round-trips, and poppler extracts either as valid JSON.
 
 It belongs to the **export**, not the archive. An archive is a backup — a faithful copy of
 what was captured — and a derived summary in it would be a second source of truth that goes

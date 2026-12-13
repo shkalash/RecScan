@@ -16,6 +16,8 @@ struct ReceiptEdit: Sendable, Equatable {
     var note: String?
     var categoryID: UUID?
     var paymentMethod: PaymentMethod?
+    /// Whether the amount was typed or chosen, rather than accepted from a suggestion.
+    var amountConfirmed: Bool = false
 }
 
 extension ReceiptEdit {
@@ -35,7 +37,8 @@ extension ReceiptEdit {
             currencyCode: receipt.currencyCode,
             note: receipt.note,
             categoryID: receipt.categoryID,
-            paymentMethod: receipt.paymentMethod
+            paymentMethod: receipt.paymentMethod,
+            amountConfirmed: receipt.amountConfirmed
         )
     }
 }

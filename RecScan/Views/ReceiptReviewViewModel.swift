@@ -46,6 +46,9 @@ final class ReceiptReviewViewModel {
             guard !isAmountUserSet else { return edit }
             var parked = edit
             parked.amount = originalAmount
+            // The flag travels with the value it describes: putting a suggestion back
+            // must not leave behind a claim that somebody checked it.
+            parked.amountConfirmed = false
             return parked
         }
     }
@@ -133,6 +136,7 @@ final class ReceiptReviewViewModel {
         guard entries.indices.contains(index) else { return }
         entries[index].amountText = text
         entries[index].edit.amount = DecimalParsing.decimal(from: text)
+        entries[index].edit.amountConfirmed = true
         entries[index].isAmountUserSet = true
         entries[index].isUserEdited = true
     }
@@ -166,6 +170,7 @@ final class ReceiptReviewViewModel {
         guard entries.indices.contains(index) else { return }
         entries[index].amountText = DecimalParsing.editableText(from: value)
         entries[index].edit.amount = value
+        entries[index].edit.amountConfirmed = true
         entries[index].isAmountUserSet = true
         entries[index].isUserEdited = true
     }
